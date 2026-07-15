@@ -1,0 +1,44 @@
+{
+  "summary": "First iteration end-to-end testing of Eduka. Backend: 10/10 pytest passed (root, auth 401 without token, session injection via MongoDB, Bearer token auth on /api/auth/me, invalid token 401, logout invalidates session, /api/auth/session error paths, /api/chat/send auth guard, empty message 400, N8N forwarding). Frontend: Landing loads with 'Pense mais, decore menos.' headline; hero-google-login-btn correctly builds and redirects to https://auth.emergentagent.com/?redirect=<origin>/dashboard; /dashboard is protected and redirects to / when no cookie; /dashboard with valid session_token cookie shows dashboard, intro banner, chat input, send button, user info; sending a message shows user bubble, typing indicator, then AI error bubble (N8N test webhook is inactive by design — 404 from n8n -> backend returns 502 with clean Portuguese detail message); logout returns to landing. N8N integration: unverified as end-to-end AI reply because the n8n TEST webhook is not armed (n8n returns 404: 'webhook is not registered. Click Execute workflow...'). Backend forwards payload correctly and error handling works cleanly. This is expected per problem statement.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/chat/send", "issue": "When backend returns 502 (JSON) for N8N failure, the Cloudflare edge on the preview domain replaces the body with its default 502 HTML error page. Backend behavior verified correct via localhost:8001 — this is an edge/ingress behavior, not a bug in the app. On the frontend the axios error therefore has no response.data.detail and falls back to the generic 'Não consegui falar com o Eduka agora. Tenta de novo.' toast, plus the in-chat error bubble."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "N8N chat reply (real AI output)", "issue": "unverified: n8n test webhook 706d04e5-... is inactive (404 'webhook is not registered'). Real Socratic reply cannot be verified end-to-end. Backend forwards payload correctly and shows graceful error UI. To fully verify, user must click 'Execute workflow' in n8n editor immediately before each test call, OR provide a production webhook URL and set N8N_WEBHOOK_URL in backend/.env.", "affected_selectors": ["[data-testid=chat-input]", "[data-testid=send-message-btn]", "[data-testid=ai-message]"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_eduka_backend.py",
+    "/app/backend/tests/conftest.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "N8N webhook: the URL configured is a n8n TEST webhook that only fires once after clicking 'Execute workflow' in n8n editor. For real usage/testing, activate the workflow (Production URL: replace /webhook-test/ with /webhook/ once workflow is activated in n8n) or ask the user to arm test mode before demo. Consider adding N8N_WEBHOOK_URL to backend/.env explicitly for easy override."
+  ],
+  "critical_code_review_comments": [
+    "server.py: logger is instantiated AFTER it is used inside chat_send/exception paths (logging.basicConfig and logger = logging.getLogger appear at module bottom, after the @api_router.post routes are defined). At import time this works because handlers run later, but the ordering is fragile — move logger setup near the top of the file, immediately after imports.",
+    "server.py: response.set_cookie uses secure=True and samesite='none' — correct for cross-origin preview. logout also sets samesite/secure on delete_cookie. Good.",
+    "server.py: MongoDB _id is excluded via projection {\"_id\": 0} on user/session reads. Good.",
+    "server.py: N8N request timeout is 60s — the Kubernetes ingress/CF edge may cut sooner (~30s). Not observed as an issue here (n8n returns 404 fast) but consider lowering to 25s and returning a specific 504/'Eduka demorou demais' message so the frontend can show a nicer toast instead of a bare 502 HTML page from the edge.",
+    "Frontend api.js: uses withCredentials:true — necessary for the httpOnly session cookie. Good. Consider also sending the token as Bearer fallback for environments where third-party cookies are blocked.",
+    "Dashboard.jsx: when the request fails with a Cloudflare 502 HTML response, e.response.data.detail is undefined and the toast shows the generic fallback. Not a bug but worth surfacing a friendlier 'O tutor está fora do ar' message when status is 502/504 specifically."
+  ],
+  "updated_files": [
+    "/app/backend/tests/__init__.py",
+    "/app/backend/tests/conftest.py",
+    "/app/backend/tests/test_eduka_backend.py"
+  ],
+  "success_rate": {"backend": "100% (10/10 tests passed; N8N real reply marked unverified and excluded)", "frontend": "100% of testable flows (7/7); real AI reply unverified"},
+  "test_credentials": "No app-managed credentials. Test sessions are injected directly into MongoDB test_database (users + user_sessions collections) per /app/auth_testing.md. Injected sessions use TEST_ prefix and are cleaned up after tests.",
+  "seed_data_creation": "conftest fixture test_user_session inserts one TEST_ user + session per test with auto-teardown. All TEST_ prefixed data cleaned up post-run.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend tests live at /app/backend/tests/test_eduka_backend.py with fixtures in conftest.py. Run: cd /app/backend && REACT_APP_BACKEND_URL=<url> python -m pytest tests/ -v. The N8N test webhook is normally inactive and returns 404 — the chat test accepts either a 200 with reply OR a 502 (JSON from backend or HTML from Cloudflare edge). To verify the real AI Socratic reply, user must first go to https://projetoprecollege.app.n8n.cloud and click 'Execute workflow' in the editor immediately before running the test (webhook fires once per click in test mode).",
+  "rca of the issue": "The N8N webhook is a TEST webhook. n8n's test webhooks only accept ONE request after the user clicks 'Execute workflow' in the n8n editor canvas. Without that trigger, n8n responds 404 with message 'The requested webhook is not registered'. The Eduka backend correctly converts that to HTTP 502 with a clear Portuguese detail message, and the frontend renders an in-chat error bubble. Cloudflare (in front of the preview domain) additionally replaces backend 5xx JSON with its own 502 HTML page — verified by hitting http://localhost:8001/api/chat/send directly which returns clean JSON {\"detail\":\"N8N webhook error (404). Verifique se o fluxo está ativo.\"}. Mitigation: (1) user activates the n8n workflow so a Production /webhook/ URL is available, or (2) the main agent can add a 504 mapping and friendlier UX when the fetch itself times out or receives 5xx with non-JSON body."
+}
