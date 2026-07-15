@@ -50,7 +50,12 @@ export default function Dashboard() {
       const { data } = await http.post("/chat/send", { message: text });
       setMessages((m) => [...m, { role: "ai", text: data.reply }]);
     } catch (e) {
-      const msg = e?.response?.data?.detail || "Não consegui falar com o Eduka agora. Tenta de novo.";
+      const status = e?.response?.status;
+      const msg =
+        e?.response?.data?.detail ||
+        (status === 502 || status === 504
+          ? "O tutor está fora do ar no momento. Verifique o fluxo N8N e tente novamente."
+          : "Não consegui falar com o Eduka agora. Tenta de novo.");
       toast.error(msg);
       setMessages((m) => [
         ...m,
