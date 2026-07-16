@@ -76,20 +76,18 @@ export default function Landing() {
           <div className="lg:col-span-7 animate-fade-up">
             <div className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white px-3 py-1 text-xs uppercase tracking-[0.2em] font-bold text-[#0A192F]/70 mb-8">
               <Sparkles className="w-3.5 h-3.5 text-[#00E5FF]" strokeWidth={2} />
-              Método Socrático · IA para estudantes
+              IA para estudantes
             </div>
             <h1 className="font-serif font-black tracking-tighter leading-[0.95] text-5xl sm:text-6xl lg:text-7xl">
               Pense mais,
               <br />
               <span className="relative inline-block">
-                decore menos.
+                Prompt menos.
                 <span className="absolute left-0 -bottom-1 h-1.5 w-full bg-[#00E5FF]" />
               </span>
             </h1>
             <p className="mt-8 text-lg sm:text-xl text-[#0F172A]/70 max-w-xl leading-relaxed">
-              Eduka não te dá as respostas. Ele te ensina a chegar nelas.
-              O tutor de IA que usa o método Socrático para transformar
-              alunos em pensadores críticos.
+              Eduka não te dá respostas, ela te ensina a pensar e chegar nelas. A IA que transforma alunos em verdadeiras máquinas do conhecimento!
             </p>
             <div className="mt-10 flex flex-wrap items-center gap-4">
               <button
@@ -110,10 +108,6 @@ export default function Landing() {
               </a>
             </div>
             <div className="mt-10 flex items-center gap-6 text-sm text-[#0F172A]/60">
-              <div className="flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-[#00E5FF]" />
-                Conectado ao seu fluxo N8N
-              </div>
               <div className="flex items-center gap-2">
                 <div className="w-2 h-2 rounded-full bg-[#0A192F]" />
                 Login seguro com Google
