@@ -28,7 +28,7 @@ db = client[os.environ['DB_NAME']]
 # N8N webhook (test URL provided by user)
 N8N_WEBHOOK_URL = os.environ.get(
     'N8N_WEBHOOK_URL',
-    'https://projetoprecollege.app.n8n.cloud/webhook-test/chatbot-lovable'
+    'https://projetoprecollege.app.n8n.cloud/webhook/chatbot-lovable'
 )
 
 EMERGENT_AUTH_URL = "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data"
