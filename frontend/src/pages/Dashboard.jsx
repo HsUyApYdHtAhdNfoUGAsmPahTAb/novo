@@ -1,8 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { http } from "@/lib/api";
 import { toast } from "sonner";
 import { GraduationCap, Send, LogOut, Sparkles, User as UserIcon, BookOpen } from "lucide-react";
+
+function getOrCreateSessionId() {
+  let id = localStorage.getItem("eduka_session_id");
+  if (!id) {
+    id = (crypto && crypto.randomUUID) ? crypto.randomUUID() : `sess_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    localStorage.setItem("eduka_session_id", id);
+  }
+  return id;
+}
 
 export default function Dashboard() {
   const location = useLocation();
@@ -19,6 +28,7 @@ export default function Dashboard() {
   const [sending, setSending] = useState(false);
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
+  const sessionId = useMemo(() => getOrCreateSessionId(), []);
 
   useEffect(() => {
     if (user) return;
@@ -47,7 +57,7 @@ export default function Dashboard() {
     setInput("");
     setSending(true);
     try {
-      const { data } = await http.post("/chat/send", { message: text });
+      const { data } = await http.post("/chat/send", { message: text, sessionId });
       setMessages((m) => [...m, { role: "ai", text: data.reply }]);
     } catch (e) {
       const status = e?.response?.status;
@@ -78,6 +88,7 @@ export default function Dashboard() {
     try {
       await http.post("/auth/logout");
     } catch {}
+    localStorage.removeItem("eduka_session_id");
     navigate("/", { replace: true });
   };
 

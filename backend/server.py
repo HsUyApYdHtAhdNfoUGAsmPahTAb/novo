@@ -28,7 +28,7 @@ db = client[os.environ['DB_NAME']]
 # N8N webhook (test URL provided by user)
 N8N_WEBHOOK_URL = os.environ.get(
     'N8N_WEBHOOK_URL',
-    'https://projetoprecollege.app.n8n.cloud/webhook-test/706d04e5-1670-4759-bea4-b7b019b3ae9c'
+    'https://projetoprecollege.app.n8n.cloud/webhook-test/chatbot-lovable'
 )
 
 EMERGENT_AUTH_URL = "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data"
@@ -47,6 +47,7 @@ class User(BaseModel):
 
 class ChatMessage(BaseModel):
     message: str
+    sessionId: str
 
 
 class ChatResponse(BaseModel):
@@ -178,38 +179,17 @@ async def logout(request: Request, response: Response):
     return {"ok": True}
 
 
-def _extract_reply(payload) -> str:
-    """Extract text from N8N response (handles multiple common shapes)."""
-    if payload is None:
-        return "Sem resposta do tutor no momento. Tente novamente."
-    if isinstance(payload, str):
-        return payload.strip() or "..."
-    if isinstance(payload, list) and payload:
-        return _extract_reply(payload[0])
-    if isinstance(payload, dict):
-        for key in ("output", "response", "reply", "text", "message", "answer", "result"):
-            if key in payload and payload[key]:
-                v = payload[key]
-                if isinstance(v, (dict, list)):
-                    return _extract_reply(v)
-                return str(v)
-        # fallback: return whole dict serialized
-        return str(payload)
-    return str(payload)
-
-
 @api_router.post("/chat/send", response_model=ChatResponse)
 async def chat_send(msg: ChatMessage, request: Request):
-    user = await get_current_user(request)
+    await get_current_user(request)
     if not msg.message.strip():
         raise HTTPException(status_code=400, detail="Empty message")
+    if not msg.sessionId.strip():
+        raise HTTPException(status_code=400, detail="sessionId required")
 
     payload = {
         "message": msg.message,
-        "user_id": user.user_id,
-        "user_name": user.name,
-        "user_email": user.email,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "sessionId": msg.sessionId,
     }
 
     try:
@@ -228,11 +208,13 @@ async def chat_send(msg: ChatMessage, request: Request):
 
     try:
         data = r.json()
-        reply = _extract_reply(data)
+        reply = data.get("reply") if isinstance(data, dict) else None
+        if not reply:
+            reply = r.text.strip() or "..."
     except Exception:
         reply = r.text.strip() or "..."
 
-    return ChatResponse(reply=reply)
+    return ChatResponse(reply=str(reply))
 
 
 app.include_router(api_router)
