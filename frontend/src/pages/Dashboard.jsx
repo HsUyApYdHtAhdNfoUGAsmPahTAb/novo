@@ -18,11 +18,9 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [user, setUser] = useState(location.state?.user || null);
   const [checking, setChecking] = useState(!location.state?.user);
-  const [messages, setMessages] = useState([
-    {
-      role: "ai",
-      text: "Olá! Eu sou o Eduka. Antes de te ajudar com sua dúvida — me conta: você já tentou pensar por onde essa questão começa? O que você já sabe sobre o tema?",
-    },
+  const greeting = (u) => `Olá ${u?.name?.split(" ")[0] || "aluno"}, como posso te ajudar hoje?`;
+  const [messages, setMessages] = useState(() => [
+    { role: "ai", text: greeting(location.state?.user) },
   ]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -36,6 +34,7 @@ export default function Dashboard() {
       try {
         const { data } = await http.get("/auth/me");
         setUser(data);
+        setMessages((m) => (m.length === 1 && m[0].role === "ai" ? [{ role: "ai", text: greeting(data) }] : m));
       } catch {
         navigate("/", { replace: true });
       } finally {
